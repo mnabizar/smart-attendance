@@ -60,56 +60,6 @@
 
 </div>
 
-
-{{-- ==========================================
-     MANAJEMEN DATA
-========================================== --}}
-<div class="card content-card mb-4">
-    <div class="card-body">
-
-        <h5 class="fw-bold mb-3">Manajemen Data</h5>
-
-        <div class="row g-3">
-
-            {{-- Kelola Data Siswa --}}
-            <div class="col-md-6 col-lg-4">
-
-                <div class="border rounded p-3 h-100">
-
-                    <div class="d-flex align-items-center mb-3">
-
-                        <i class="bi bi-people fs-2 text-primary me-3"></i>
-
-                        <div>
-                            <h6 class="fw-bold mb-1">
-                                Data Siswa
-                            </h6>
-
-                            <small class="muted">
-                                Kelola informasi siswa sekolah.
-                            </small>
-                        </div>
-
-                    </div>
-
-                    <a href="{{ route('students.index') }}"
-                       class="btn btn-primary w-100">
-
-                        <i class="bi bi-person-lines-fill me-1"></i>
-                        Kelola Data Siswa
-
-                    </a>
-
-                </div>
-
-            </div>
-
-        </div>
-
-    </div>
-</div>
-
-
 {{-- ==========================================
      GRAFIK KEHADIRAN SISWA
 ========================================== --}}

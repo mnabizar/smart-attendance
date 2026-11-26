@@ -6,6 +6,9 @@ use App\Http\Controllers\StudentController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\RfidCardController;
 use App\Http\Controllers\DeviceController;
+use App\Http\Controllers\SchoolClassController;
+use App\Http\Controllers\AttendanceSettingController;
+use App\Http\Controllers\UserManagementController;
 
 Route::get('/', function () {
     return auth()->check()
@@ -49,6 +52,39 @@ Route::middleware('auth')->group(function () {
 
         Route::resource('devices', DeviceController::class)
         ->except(['show']);
+
+        // Manajemen Data Kelas
+        Route::resource('classes', SchoolClassController::class)
+        ->parameters(['classes' => 'schoolClass']);
+
+        // Pengaturan Absensi
+        Route::get('/attendance-settings',
+        [AttendanceSettingController::class, 'edit'])
+        ->name('attendance-settings.edit');
+
+        Route::put('/attendance-settings',
+        [AttendanceSettingController::class, 'update'])
+        ->name('attendance-settings.update');
+
+        // Manajemen Akun Guru dan Orang Tua
+        Route::prefix('accounts/{role}')
+            ->where(['role' => 'teacher|parent'])
+            ->name('accounts.')
+            ->controller(UserManagementController::class)
+            ->group(function () {
+
+                Route::get('/', 'index')->name('index');
+
+                Route::get('/create', 'create')->name('create');
+
+                Route::post('/', 'store')->name('store');
+
+                Route::get('/{user}/edit', 'edit')->name('edit');
+
+                Route::put('/{user}', 'update')->name('update');
+
+                Route::delete('/{user}', 'destroy')->name('destroy');
+            });
     });
 
 });

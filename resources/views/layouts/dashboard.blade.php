@@ -115,10 +115,22 @@
                 </a>
 
                 <!-- Data Kelas -->
-                <a href="#">
+                <a href="{{ route('classes.index') }}"
+                    class="{{ request()->routeIs('classes.*') ? 'active' : '' }}">
                     <i class="bi bi-building me-2"></i>
                     Data Kelas
-                    <span class="small">(pengembangan)</span>
+                </a>
+
+                <a href="{{ route('accounts.index', ['role' => 'teacher']) }}"
+                class="{{ request()->is('accounts/teacher*') ? 'active' : '' }}">
+                    <i class="bi bi-person-workspace me-2"></i>
+                    Data Guru
+                </a>
+
+                <a href="{{ route('accounts.index', ['role' => 'parent']) }}"
+                class="{{ request()->is('accounts/parent*') ? 'active' : '' }}">
+                    <i class="bi bi-people me-2"></i>
+                    Data Orang Tua
                 </a>
 
                 <!-- Data Kartu RFID -->
@@ -133,6 +145,12 @@
                     class="{{ request()->routeIs('devices.*') ? 'active' : '' }}">
                     <i class="bi bi-cpu me-2"></i>
                     Perangkat IoT
+                </a>
+
+                <a href="{{ route('attendance-settings.edit') }}"
+                    class="{{ request()->routeIs('attendance-settings.*') ? 'active' : '' }}">
+                    <i class="bi bi-clock-history me-2"></i>
+                    Pengaturan Absensi
                 </a>
 
             @endif
