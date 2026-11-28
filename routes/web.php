@@ -9,6 +9,7 @@ use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\SchoolClassController;
 use App\Http\Controllers\AttendanceSettingController;
 use App\Http\Controllers\UserManagementController;
+use App\Http\Controllers\AttendanceAlertController;
 
 Route::get('/', function () {
     return auth()->check()
@@ -36,6 +37,14 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('role:parent')->group(function () {
         Route::get('/dashboard/orang-tua', [DashboardController::class, 'parentDashboard'])->name('dashboard.parent');
+
+        Route::post('/notifikasi/{alert}/read',
+            [AttendanceAlertController::class, 'markRead'])
+            ->name('alerts.read');
+
+        Route::post('/notifikasi/read-all',
+            [AttendanceAlertController::class, 'markAllRead'])
+            ->name('alerts.read-all');
     });
 
     Route::middleware('role:admin,teacher,parent')->group(function () {
@@ -47,8 +56,14 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::middleware('role:admin')->group(function () {
+        // Manajemen Kartu RFID
         Route::resource('rfid-cards', RfidCardController::class)
-        ->except(['show']);
+            ->parameters(['rfid-cards' => 'rfidCard'])
+            ->except(['show']);
+
+        Route::post('/rfid-cards/{rfidCard}/activate',
+            [RfidCardController::class, 'activate'])
+            ->name('rfid-cards.activate');
 
         Route::resource('devices', DeviceController::class)
         ->except(['show']);

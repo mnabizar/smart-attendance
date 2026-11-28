@@ -7,6 +7,8 @@ use App\Models\Attendance;
 use App\Models\AttendanceSetting;
 use App\Models\Device;
 use App\Models\RfidCard;
+use App\Models\Student;
+use App\Services\AttendanceAlertService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +17,7 @@ class AttendanceApiController extends Controller
 {
     public function store(Request $request)
     {
+        // 1. Validasi data dari ESP32.
         $validated = $request->validate([
             'device_code' => ['required', 'string', 'max:50'],
             'uid' => ['required', 'string', 'max:50'],
@@ -23,7 +26,7 @@ class AttendanceApiController extends Controller
         $deviceCode = strtoupper(trim($validated['device_code']));
         $uid = strtoupper(trim($validated['uid']));
 
-        // 1. Periksa perangkat ESP32.
+        // 2. Periksa perangkat ESP32.
         $device = Device::where('device_code', $deviceCode)
             ->where('is_active', true)
             ->first();
@@ -35,12 +38,12 @@ class AttendanceApiController extends Controller
             ], 404);
         }
 
-        // Catat waktu komunikasi terakhir perangkat.
+        // Catat komunikasi terakhir perangkat.
         $device->update([
             'last_seen_at' => now(),
         ]);
 
-        // 2. Periksa kartu RFID.
+        // 3. Periksa kartu RFID.
         $card = RfidCard::with('student')
             ->where('uid', $uid)
             ->where('is_active', true)
@@ -54,50 +57,47 @@ class AttendanceApiController extends Controller
         }
 
         $student = $card->student;
-        $today = Carbon::today();
 
-        // 3. Periksa apakah siswa sudah absen hari ini.
-        $existingAttendance = Attendance::where('student_id', $student->id)
-            ->whereDate('attendance_date', $today)
-            ->first();
+        // 4. Ambil pengaturan absensi dari dashboard.
+        $setting = AttendanceSetting::firstOrCreate(
+            ['id' => 1],
+            [
+                'school_entry_time' => '07:00:00',
+                'tolerance_minutes' => 5,
+                'absence_alert_minutes' => 15,
+                'late_threshold' => 3,
+                'observation_days' => 5,
+            ]
+        );
 
-        if ($existingAttendance) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Siswa sudah melakukan absensi hari ini.',
-                'student' => $student->name,
-                'status' => $existingAttendance->status,
-                'check_in_time' => $existingAttendance->check_in_time,
-            ], 409);
-        }
+        // 5. Ambil waktu sekarang.
+        $currentTime = now();
+        $today = $currentTime->toDateString();
 
-        // 4. Ambil pengaturan absensi.
-        $setting = AttendanceSetting::first();
+        // Jam masuk resmi.
+        $entryTime = Carbon::parse(
+            $today . ' ' . $setting->school_entry_time,
+            config('app.timezone')
+        );
 
-        if (!$setting) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Pengaturan absensi belum tersedia.',
-            ], 500);
-        }
-
-        // 5. Hitung keterlambatan.
-        $entryTime = Carbon::today()
-            ->setTimeFromTimeString($setting->school_entry_time)
+        // Batas akhir toleransi.
+        $toleranceDeadline = $entryTime->copy()
             ->addMinutes((int) $setting->tolerance_minutes);
 
-        $currentTime = now();
+        // 6. Tentukan status kehadiran.
+        $isLate = $currentTime->greaterThan($toleranceDeadline);
 
-        $lateMinutes = 0;
+        // Menit keterlambatan dihitung sejak jam masuk resmi.
+        $lateMinutes = $isLate
+            ? max(0, (int) floor(
+                ($currentTime->timestamp - $entryTime->timestamp) / 60
+            ))
+            : 0;
 
-        if ($currentTime->greaterThan($entryTime)) {
-            $lateMinutes = (int) $entryTime->diffInMinutes($currentTime);
-        }
+        $status = $isLate ? 'Terlambat' : 'Hadir';
 
-        $status = $lateMinutes > 0 ? 'Terlambat' : 'Hadir';
-
-        // 6. Simpan absensi.
-        $attendance = DB::transaction(function () use (
+        // 7. Simpan absensi dan notifikasi.
+        $result = DB::transaction(function () use (
             $student,
             $device,
             $today,
@@ -105,29 +105,93 @@ class AttendanceApiController extends Controller
             $status,
             $lateMinutes
         ) {
-            return Attendance::create([
-                'student_id' => $student->id,
+            // Kunci data siswa untuk mencegah dua tap bersamaan.
+            $lockedStudent = Student::whereKey($student->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$lockedStudent || !$lockedStudent->is_active) {
+                return [
+                    'duplicate' => false,
+                    'invalid_student' => true,
+                ];
+            }
+
+            // Periksa absensi yang sudah ada.
+            $existingAttendance = Attendance::where(
+                'student_id',
+                $lockedStudent->id
+            )
+                ->whereDate('attendance_date', $today)
+                ->first();
+
+            if ($existingAttendance) {
+                return [
+                    'duplicate' => true,
+                    'attendance' => $existingAttendance,
+                ];
+            }
+
+            // Simpan data absensi.
+            $attendance = Attendance::create([
+                'student_id' => $lockedStudent->id,
                 'device_id' => $device->id,
-                'attendance_date' => $today->toDateString(),
+                'attendance_date' => $today,
                 'check_in_time' => $currentTime->format('H:i:s'),
                 'status' => $status,
                 'late_minutes' => $lateMinutes,
             ]);
+
+            // Buat notifikasi untuk orang tua.
+            app(AttendanceAlertService::class)
+                ->notifyAttendance($attendance);
+
+            return [
+                'duplicate' => false,
+                'invalid_student' => false,
+                'attendance' => $attendance,
+            ];
         });
 
-        // 7. Kirim hasil ke ESP32.
+        // 8. Periksa hasil transaksi.
+        if ($result['invalid_student'] ?? false) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Data siswa tidak aktif.',
+            ], 404);
+        }
+
+        if ($result['duplicate']) {
+            $existing = $result['attendance'];
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Siswa sudah melakukan absensi hari ini.',
+                'student' => $student->name,
+                'status' => $existing->status,
+                'check_in_time' => $existing->check_in_time,
+            ], 409);
+        }
+
+        $attendance = $result['attendance'];
+
+        // 9. Kirim respons kepada ESP32.
         return response()->json([
             'success' => true,
-            'message' => 'Absensi berhasil dicatat.',
+            'message' => $status === 'Terlambat'
+                ? 'Absensi berhasil. Siswa terlambat.'
+                : 'Absensi berhasil. Siswa hadir tepat waktu.',
+
             'student' => [
                 'name' => $student->name,
                 'student_number' => $student->student_number,
             ],
+
             'attendance' => [
-                'date' => $attendance->attendance_date->format('Y-m-d'),
-                'time' => $attendance->check_in_time,
-                'status' => $attendance->status,
-                'late_minutes' => $attendance->late_minutes,
+                'date' => $today,
+                'time' => $currentTime->format('H:i:s'),
+                'status' => $status,
+                'late_minutes' => $lateMinutes,
             ],
         ], 201);
     }
