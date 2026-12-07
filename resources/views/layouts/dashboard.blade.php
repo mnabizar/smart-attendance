@@ -133,13 +133,6 @@
                     Data Orang Tua
                 </a>
 
-                <!-- Data Kartu RFID -->
-                <a href="{{ route('rfid-cards.index') }}"
-                    class="{{ request()->routeIs('rfid-cards.*') ? 'active' : '' }}">
-                    <i class="bi bi-credit-card me-2"></i>
-                    Kartu RFID
-                </a>
-
                 <!-- Perangkat IoT -->
                 <a href="{{ route('devices.index') }}"
                     class="{{ request()->routeIs('devices.*') ? 'active' : '' }}">

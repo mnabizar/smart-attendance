@@ -1,46 +1,24 @@
 
 @extends('layouts.dashboard')
 
+@section('title', 'Tambah Data Siswa')
+
 @section('content')
-<div class="container py-4">
+<div class="container-fluid">
+    <div class="mb-4">
+        <h2 class="fw-bold">Tambah Data Siswa</h2>
+        <p class="text-muted">
+            Masukkan identitas siswa sekaligus UID kartu RFID.
+        </p>
+    </div>
 
-    <h2>Tambah Siswa</h2>
-    <p class="text-muted">Masukkan informasi siswa baru.</p>
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-4">
+            <form action="{{ route('students.store') }}" method="POST">
+                @csrf
 
-    @if($errors->any())
-        <div class="alert alert-danger">
-            <ul class="mb-0">
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
-
-    <div class="card shadow-sm">
-        <div class="card-body">
-
-            @if($classes->isEmpty())
-                <div class="alert alert-warning">
-                    Belum ada kelas. Tambahkan kelas terlebih dahulu.
-                </div>
-            @else
-                <form action="{{ route('students.store') }}" method="POST">
-                    @csrf
-
-                    @include('students.form')
-
-                    <button type="submit" class="btn btn-primary">
-                        Simpan Siswa
-                    </button>
-
-                    <a href="{{ route('students.index') }}"
-                       class="btn btn-secondary">
-                        Kembali
-                    </a>
-                </form>
-            @endif
-
+                @include('students.form')
+            </form>
         </div>
     </div>
 </div>

@@ -1,42 +1,25 @@
 
 @extends('layouts.dashboard')
 
+@section('title', 'Edit Data Siswa')
+
 @section('content')
-<div class="container py-4">
+<div class="container-fluid">
+    <div class="mb-4">
+        <h2 class="fw-bold">Edit Data Siswa</h2>
+        <p class="text-muted">
+            Perbarui identitas siswa dan UID kartu RFID.
+        </p>
+    </div>
 
-    <h2>Edit Data Siswa</h2>
-    <p class="text-muted">Perbarui informasi siswa.</p>
-
-    @if($errors->any())
-        <div class="alert alert-danger">
-            <ul class="mb-0">
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
-
-    <div class="card shadow-sm">
-        <div class="card-body">
-
-            <form action="{{ route('students.update', $student->id) }}"
-                  method="POST">
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-4">
+            <form action="{{ route('students.update', $student->id) }}" method="POST">
                 @csrf
                 @method('PUT')
 
                 @include('students.form')
-
-                <button type="submit" class="btn btn-primary">
-                    Simpan Perubahan
-                </button>
-
-                <a href="{{ route('students.index') }}"
-                   class="btn btn-secondary">
-                    Kembali
-                </a>
             </form>
-
         </div>
     </div>
 </div>
