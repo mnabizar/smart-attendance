@@ -10,6 +10,7 @@ use App\Http\Controllers\SchoolClassController;
 use App\Http\Controllers\AttendanceSettingController;
 use App\Http\Controllers\UserManagementController;
 use App\Http\Controllers\AttendanceAlertController;
+use App\Http\Controllers\TeacherStudentController;
 
 Route::get('/', function () {
     return auth()->check()
@@ -33,6 +34,32 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('role:teacher')->group(function () {
         Route::get('/dashboard/guru', [DashboardController::class, 'teacher'])->name('dashboard.teacher');
+
+        Route::middleware('role:teacher')
+            ->prefix('guru')
+            ->name('teacher.')
+            ->group(function () {
+
+                Route::get('/izin-sakit', [
+                    TeacherStudentController::class,
+                    'indexAbsences'
+                ])->name('absences.index');
+
+                Route::get('/izin-sakit/tambah', [
+                    TeacherStudentController::class,
+                    'createAbsence'
+                ])->name('absences.create');
+
+                Route::post('/izin-sakit', [
+                    TeacherStudentController::class,
+                    'storeAbsence'
+                ])->name('absences.store');
+
+                Route::get('/siswa-perlu-perhatian', [
+                    TeacherStudentController::class,
+                    'concerns'
+                ])->name('concerns.index');
+            });
     });
 
     Route::middleware('role:parent')->group(function () {
